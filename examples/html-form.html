@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UncensorMyLLM API - Interactive Example</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #667eea;
+            --secondary: #764ba2;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+        }
+
+        .card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            font-weight: 600;
+            border-radius: 16px 16px 0 0 !important;
+            padding: 20px;
+        }
+
+        .chat-container {
+            height: 500px;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-bubble {
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-bubble {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.assistant .message-bubble {
+            background: white;
+            border: 1px solid #e5e7eb;
+        }
+
+        .status-indicator {
+            display: none;
+            padding: 10px 16px;
+            background: #fef3c7;
+            border-radius: 8px;
+            margin: 10px 20px;
+            font-size: 0.9rem;
+        }
+
+        .status-indicator.active {
+            display: block;
+        }
+
+        .code-block {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border: none;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .nav-pills .nav-link.active {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+        }
+
+        .alert-info {
+            background: #dbeafe;
+            border: 1px solid #3b82f6;
+            color: #1e40af;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="text-center mb-4">
+            <h1 class="text-white mb-2"><i class="fas fa-brain me-2"></i>UncensorMyLLM API</h1>
+            <p class="text-white opacity-75">Interactive Example - Test Your API Key</p>
+        </div>
+
+        <!-- API Key Setup -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-key me-2"></i>Configuration
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info mb-3">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Get Your API Key:</strong> Visit 
+                    <a href="https://uncensormyllm.com" target="_blank">uncensormyllm.com</a>, 
+                    register, and generate your API key from the dashboard.
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label fw-bold">API Key</label>
+                        <input type="password" class="form-control" id="apiKey" placeholder="sk-your-api-key-here">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Model</label>
+                        <select class="form-select" id="modelSelect">
+                            <option value="free-v1">Free v1 (Fast)</option>
+                            <option value="basic-v1">Basic v1 (Balanced)</option>
+                            <option value="pro-v1">Pro v1 (Advanced)</option>
+                            <option value="enterprise-v1">Enterprise v1 (Premium)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-2">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Temperature: <span id="tempValue">0.7</span></label>
+                        <input type="range" class="form-range" id="temperature" min="0" max="2" step="0.1" value="0.7">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Max Tokens</label>
+                        <input type="number" class="form-control" id="maxTokens" value="2048" min="100" max="8192">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Streaming</label>
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" id="streaming" checked>
+                            <label class="form-check-label">Enable Real-time</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-pills mb-3 bg-white rounded-3 p-2" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" data-bs-toggle="tab" href="#chat-tab">
+                    <i class="fas fa-comments me-2"></i>Interactive Chat
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#curl-tab">
+                    <i class="fas fa-terminal me-2"></i>cURL Example
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#code-tab">
+                    <i class="fas fa-code me-2"></i>Code Examples
+                </a>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Chat Tab -->
+            <div class="tab-pane fade show active" id="chat-tab">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <div><i class="fas fa-robot me-2"></i>Chat Interface</div>
+                        <button class="btn btn-light btn-sm" id="clearBtn">
+                            <i class="fas fa-trash me-1"></i>Clear
+                        </button>
+                    </div>
+                    <div class="chat-container" id="chatMessages">
+                        <div class="message assistant">
+                            <div class="message-bubble">
+                                <strong>Assistant:</strong> Hello! Enter your API key above and start chatting.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="status-indicator" id="statusIndicator">
+                        <i class="fas fa-spinner fa-spin me-2"></i>
+                        <span id="statusText">Processing...</span>
+                    </div>
+                    <div class="p-3 bg-white">
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="userInput" placeholder="Type your message...">
+                            <button class="btn btn-primary px-4" id="sendBtn">
+                                <i class="fas fa-paper-plane me-2"></i>Send
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- cURL Tab -->
+            <div class="tab-pane fade" id="curl-tab">
+                <div class="card">
+                    <div class="card-header"><i class="fas fa-terminal me-2"></i>cURL Command</div>
+                    <div class="card-body">
+                        <p>Copy and paste this command into your terminal (replace YOUR_API_KEY):</p>
+                        <div class="code-block" id="curlCode">
+curl -X POST https://uncensormyllm.com/api/proxy/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "model": "free-v1",
+    "messages": [{"role": "user", "content": "Hello!"}],
+    "stream": false,
+    "temperature": 0.7,
+    "max_tokens": 2048
+  }'
+                        </div>
+                        <button class="btn btn-primary mt-3" onclick="copyCurl()">
+                            <i class="fas fa-copy me-2"></i>Copy Command
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Code Examples Tab -->
+            <div class="tab-pane fade" id="code-tab">
+                <div class="card">
+                    <div class="card-header"><i class="fas fa-code me-2"></i>Code Examples</div>
+                    <div class="card-body">
+                        <h5>Python Example</h5>
+                        <div class="code-block">
+import requests
+
+API_KEY = "YOUR_API_KEY"
+API_URL = "https://uncensormyllm.com/api/proxy/chat/completions"
+
+response = requests.post(API_URL, 
+    headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {API_KEY}"
+    },
+    json={
+        "model": "free-v1",
+        "messages": [{"role": "user", "content": "Hello!"}],
+        "stream": False
+    }
+)
+
+print(response.json()['choices'][0]['message']['content'])
+                        </div>
+
+                        <h5 class="mt-4">JavaScript Example</h5>
+                        <div class="code-block">
+const API_KEY = 'YOUR_API_KEY';
+const API_URL = 'https://uncensormyllm.com/api/proxy/chat/completions';
+
+async function chat(message) {
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${API_KEY}`
+    },
+    body: JSON.stringify({
+      model: 'free-v1',
+      messages: [{role: 'user', content: message}],
+      stream: false
+    })
+  });
+  
+  const data = await response.json();
+  return data.choices[0].message.content;
+}
+
+chat('Hello!').then(console.log);
+                        </div>
+
+                        <div class="alert alert-info mt-3">
+                            <strong>More Examples:</strong> Visit the 
+                            <a href="https://github.com/ZeroLinkChain/UncensorMyLLM_Open" target="_blank">GitHub Repository</a>
+                            for examples in Python, JavaScript, PHP, Go, Ruby, and more!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_URL = 'https://uncensormyllm.com/api/proxy/chat/completions';
+        
+        const apiKeyInput = document.getElementById('apiKey');
+        const modelSelect = document.getElementById('modelSelect');
+        const temperature = document.getElementById('temperature');
+        const tempValue = document.getElementById('tempValue');
+        const maxTokens = document.getElementById('maxTokens');
+        const streaming = document.getElementById('streaming');
+        const chatMessages = document.getElementById('chatMessages');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+
+        let conversationHistory = [];
+
+        temperature.addEventListener('input', (e) => {
+            tempValue.textContent = e.target.value;
+        });
+
+        clearBtn.addEventListener('click', () => {
+            conversationHistory = [];
+            chatMessages.innerHTML = `
+                <div class="message assistant">
+                    <div class="message-bubble">
+                        <strong>Assistant:</strong> Chat cleared. Ready for a new conversation!
+                    </div>
+                </div>`;
+        });
+
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        function showStatus(message) {
+            statusText.textContent = message;
+            statusIndicator.classList.add('active');
+        }
+
+        function hideStatus() {
+            statusIndicator.classList.remove('active');
+        }
+
+        async function sendMessage() {
+            const apiKey = apiKeyInput.value.trim();
+            const message = userInput.value.trim();
+
+            if (!apiKey) {
+                alert('Please enter your API key first!');
+                return;
+            }
+
+            if (!message) return;
+
+            userInput.value = '';
+            sendBtn.disabled = true;
+
+            // Add user message
+            addMessage('user', message);
+            conversationHistory.push({role: 'user', content: message});
+
+            const requestData = {
+                model: modelSelect.value,
+                messages: conversationHistory,
+                stream: streaming.checked,
+                temperature: parseFloat(temperature.value),
+                max_tokens: parseInt(maxTokens.value)
+            };
+
+            try {
+                if (streaming.checked) {
+                    await handleStreaming(apiKey, requestData);
+                } else {
+                    await handleNormal(apiKey, requestData);
+                }
+            } catch (error) {
+                addMessage('error', `Error: ${error.message}`);
+            } finally {
+                sendBtn.disabled = false;
+                hideStatus();
+            }
+        }
+
+        async function handleStreaming(apiKey, requestData) {
+            showStatus('🔄 Connecting...');
+
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            showStatus('💭 Receiving response...');
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message assistant';
+            messageDiv.innerHTML = `<div class="message-bubble"><strong>Assistant:</strong> <span class="content"></span></div>`;
+            chatMessages.appendChild(messageDiv);
+            const contentSpan = messageDiv.querySelector('.content');
+
+            let fullResponse = '';
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            while (true) {
+                const {done, value} = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                const lines = chunk.split('\n');
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6).trim();
+                        if (data === '[DONE]') continue;
+
+                        try {
+                            const json = JSON.parse(data);
+                            if (json.choices?.[0]?.delta?.content) {
+                                fullResponse += json.choices[0].delta.content;
+                                contentSpan.textContent = fullResponse;
+                                chatMessages.scrollTop = chatMessages.scrollHeight;
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }
+
+            if (fullResponse) {
+                conversationHistory.push({role: 'assistant', content: fullResponse});
+            }
+        }
+
+        async function handleNormal(apiKey, requestData) {
+            showStatus('🔄 Sending request...');
+
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            const content = data.choices[0].message.content;
+
+            addMessage('assistant', content);
+            conversationHistory.push({role: 'assistant', content: content});
+        }
+
+        function addMessage(role, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const label = role === 'user' ? 'You' : role === 'error' ? 'Error' : 'Assistant';
+            const style = role === 'error' ? 'color: red;' : '';
+            
+            messageDiv.innerHTML = `
+                <div class="message-bubble" style="${style}">
+                    <strong>${label}:</strong> ${escapeHtml(content)}
+                </div>`;
+            
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function copyCurl() {
+            navigator.clipboard.writeText(document.getElementById('curlCode').textContent);
+            alert('Copied to clipboard!');
+        }
+    </script>
+</body>
+</html>
